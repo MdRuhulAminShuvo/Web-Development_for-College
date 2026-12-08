@@ -8,57 +8,58 @@ const statusEl = document.getElementById("status");
 const resultsEl = document.getElementById("results");
 const dialog = document.getElementById("detail");
 const detailBody = document.getElementById("detail-body");
-const closeBtn = document.getElementById("detail-close");
 
 /* ---------- helpers ---------- */
 
+// Get data from the API
 async function getJSON(path) {
   const response = await fetch(API + path);
-  if (!response.ok) {
-    throw new Error("The TVMaze service returned an error (" + response.status + ").");
-  }
+  if (!response.ok) throw new Error("TVMaze error (" + response.status + ")");
   return response.json();
 }
 
-// TVMaze summaries contain HTML; convert to plain text so nothing is injected into the page.
-function stripHTML(html) {
-  if (!html) return "";
-  return new DOMParser().parseFromString(html, "text/html").body.textContent;
+// Make text safe before putting it inside HTML
+function safe(text) {
+  const div = document.createElement("div");
+  div.textContent = text || "";
+  return div.innerHTML;
 }
 
-function el(tag, options = {}, children = []) {
-  const node = document.createElement(tag);
-  if (options.className) node.className = options.className;
-  if (options.text) node.textContent = options.text;
-  if (options.attrs) {
-    Object.entries(options.attrs).forEach(([k, v]) => node.setAttribute(k, v));
-  }
-  children.forEach((c) => node.appendChild(c));
-  return node;
+// TVMaze summaries contain HTML tags, so we turn them into plain text
+function plainText(html) {
+  return new DOMParser().parseFromString(html || "", "text/html").body.textContent;
 }
 
-function setStatus(message) {
-  statusEl.textContent = message;
-}
+// One card = only the picture. Click it to see details.
+function addCard(name, image, onClick) {
+  const card = document.createElement("button");
+  card.className = "card";
+  card.type = "button";
+  card.title = name;
 
-function clearResults() {
-  resultsEl.replaceChildren();
-}
-
-function makeCard({ title, meta, imageUrl, altText, onClick }) {
-  const button = el("button", { className: "card", attrs: { type: "button" } });
-  if (imageUrl) {
-    button.appendChild(el("img", { attrs: { src: imageUrl, alt: altText, loading: "lazy" } }));
+  if (image) {
+    const img = new Image();
+    img.src = image.medium;
+    img.alt = name;
+    img.loading = "lazy";
+    card.append(img);
   } else {
-    button.appendChild(el("div", { className: "placeholder", text: "No image" }));
+    const box = document.createElement("div");
+    box.className = "placeholder";
+    box.textContent = name;
+    card.append(box);
   }
-  const body = el("div", { className: "card-body" }, [
-    el("h2", { className: "card-title", text: title }),
-    el("p", { className: "card-meta", text: meta }),
-  ]);
-  button.appendChild(body);
-  button.addEventListener("click", onClick);
-  return button;
+
+  card.onclick = onClick;
+  resultsEl.append(card);
+}
+
+function showShows(shows) {
+  shows.forEach((show) => addCard(show.name, show.image, () => openShow(show.id)));
+}
+
+function showPeople(people) {
+  people.forEach((p) => addCard(p.name, p.image, () => openPerson(p.id, p.name)));
 }
 
 /* ---------- search ---------- */
@@ -66,204 +67,137 @@ function makeCard({ title, meta, imageUrl, altText, onClick }) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const query = queryInput.value.trim();
-  const type = form.elements.type.value;
-  if (!query) return;
+  const type = form.elements.type.value; // "shows" or "people"
 
-  clearResults();
-  setStatus("Searching…");
+  resultsEl.replaceChildren();
+  statusEl.textContent = "Searching…";
+  clearActiveGenre();
 
   try {
     const data = await getJSON("/search/" + type + "?q=" + encodeURIComponent(query));
-    if (data.length === 0) {
-      setStatus('No ' + (type === "shows" ? "shows" : "people") + ' found for "' + query + '".');
-      return;
-    }
-    setStatus(data.length + " result" + (data.length === 1 ? "" : "s") + ' for "' + query + '".');
-    if (type === "shows") renderShows(data);
-    else renderPeople(data);
+    statusEl.textContent = data.length + ' result(s) for "' + query + '".';
+
+    if (type === "shows") showShows(data.map((item) => item.show));
+    else showPeople(data.map((item) => item.person));
   } catch (error) {
-    setStatus("Sorry, something went wrong: " + error.message + " Please check your connection and try again.");
+    statusEl.textContent = "Something went wrong: " + error.message;
   }
 });
 
-function renderShows(data) {
-  data.forEach(({ show }) => {
-    const year = show.premiered ? show.premiered.slice(0, 4) : "Year unknown";
-    const rating = show.rating && show.rating.average ? " · ★ " + show.rating.average : "";
-    resultsEl.appendChild(
-      makeCard({
-        title: show.name,
-        meta: year + rating,
-        imageUrl: show.image && show.image.medium,
-        altText: "Poster for " + show.name,
-        onClick: () => openShow(show.id),
-      })
-    );
-  });
+/* ---------- details popup ---------- */
+
+document.getElementById("detail-close").onclick = () => dialog.close();
+dialog.onclick = (event) => {
+  if (event.target === dialog) dialog.close(); // click outside the box
+};
+
+function openDialog(html) {
+  detailBody.innerHTML = html;
+  if (!dialog.open) dialog.showModal();
 }
 
-function renderPeople(data) {
-  data.forEach(({ person }) => {
-    resultsEl.appendChild(
-      makeCard({
-        title: person.name,
-        meta: person.country ? person.country.name : "Country unknown",
-        imageUrl: person.image && person.image.medium,
-        altText: "Photo of " + person.name,
-        onClick: () => openPerson(person.id, person.name),
-      })
-    );
-  });
-}
-
-/* ---------- detail dialog ---------- */
-
-function showDialog() {
-  if (typeof dialog.showModal === "function") dialog.showModal();
-  else dialog.setAttribute("open", "");
-}
-
-closeBtn.addEventListener("click", () => dialog.close());
-dialog.addEventListener("click", (event) => {
-  if (event.target === dialog) dialog.close(); // click on backdrop
-});
-
+// Movie / show details + cast (who made it)
 async function openShow(id) {
-  detailBody.replaceChildren(el("p", { text: "Loading…" }));
-  showDialog();
+  openDialog("<p>Loading…</p>");
 
   try {
-    const show = await getJSON("/shows/" + id + "?embed[]=cast&embed[]=episodes");
-    const cast = (show._embedded && show._embedded.cast) || [];
-    const episodes = (show._embedded && show._embedded.episodes) || [];
+    const show = await getJSON("/shows/" + id + "?embed=cast");
+    const cast = show._embedded.cast.slice(0, 12);
 
-    const info = el("div", {}, [
-      el("h2", { text: show.name, attrs: { id: "detail-title" } }),
-      el("ul", { className: "tags" }, (show.genres || []).map((g) => el("li", { text: g }))),
-      el("p", { text: stripHTML(show.summary) || "No summary available." }),
-      el("p", {
-        text:
-          "Status: " + (show.status || "Unknown") +
-          " | Premiered: " + (show.premiered || "Unknown") +
-          " | Seasons/episodes listed: " + episodes.length +
-          (show.rating && show.rating.average ? " | Rating: " + show.rating.average + "/10" : ""),
-      }),
-    ]);
-    if (show.officialSite) {
-      info.appendChild(
-        el("p", {}, [el("a", { text: "Official site", attrs: { href: show.officialSite, target: "_blank", rel: "noopener" } })])
-      );
-    }
+    const poster = show.image ? '<img src="' + show.image.medium + '" alt="Poster">' : "";
+    const genres = show.genres.map((g) => "<li>" + safe(g) + "</li>").join("");
+    const castList = cast
+      .map((c) => "<li><strong>" + safe(c.person.name) + "</strong><span>as " + safe(c.character.name) + "</span></li>")
+      .join("");
+    const rating = show.rating.average ? " | Rating: " + show.rating.average + "/10" : "";
 
-    const top = el("div", { className: "detail-top" });
-    if (show.image) {
-      top.appendChild(el("img", { attrs: { src: show.image.medium, alt: "Poster for " + show.name } }));
-    }
-    top.appendChild(info);
-
-    const castSection = el("section", {}, [el("h3", { text: "Cast" })]);
-    if (cast.length === 0) {
-      castSection.appendChild(el("p", { text: "No cast information available." }));
-    } else {
-      castSection.appendChild(
-        el("ul", { className: "cast-list" }, cast.slice(0, 12).map((c) =>
-          el("li", {}, [
-            el("strong", { text: c.person.name }),
-            el("span", { text: "as " + c.character.name }),
-          ])
-        ))
-      );
-    }
-
-    detailBody.replaceChildren(top, castSection);
+    openDialog(`
+      <div class="detail-top">
+        ${poster}
+        <div>
+          <h2 id="detail-title">${safe(show.name)}</h2>
+          <ul class="tags">${genres}</ul>
+          <p>${safe(plainText(show.summary)) || "No summary available."}</p>
+          <p>Status: ${safe(show.status)} | Premiered: ${safe(show.premiered) || "Unknown"}${rating}</p>
+        </div>
+      </div>
+      <h3>Cast</h3>
+      <ul class="cast-list">${castList || "<li>No cast information available.</li>"}</ul>
+    `);
   } catch (error) {
-    detailBody.replaceChildren(el("p", { text: "Could not load details: " + error.message }));
+    openDialog("<p>Could not load details: " + safe(error.message) + "</p>");
   }
 }
 
+// Actor details: which shows they appear in
 async function openPerson(id, name) {
-  detailBody.replaceChildren(el("p", { text: "Loading…" }));
-  showDialog();
+  openDialog("<p>Loading…</p>");
 
   try {
     const credits = await getJSON("/people/" + id + "/castcredits?embed=show");
-    const heading = el("h2", { text: name, attrs: { id: "detail-title" } });
-    const section = el("section", {}, [el("h3", { text: "Appears in" })]);
+    const list = credits
+      .slice(0, 24)
+      .map((c) => {
+        const show = c._embedded.show;
+        const year = show.premiered ? show.premiered.slice(0, 4) : "Year unknown";
+        return "<li><strong>" + safe(show.name) + "</strong><span>" + year + "</span></li>";
+      })
+      .join("");
 
-    if (credits.length === 0) {
-      section.appendChild(el("p", { text: "No credits found." }));
-    } else {
-      const list = el("ul", { className: "cast-list" });
-      credits.slice(0, 24).forEach((credit) => {
-        const show = credit._embedded && credit._embedded.show;
-        if (!show) return;
-        list.appendChild(
-          el("li", {}, [
-            el("strong", { text: show.name }),
-            el("span", { text: show.premiered ? show.premiered.slice(0, 4) : "Year unknown" }),
-          ])
-        );
-      });
-      section.appendChild(list);
-    }
-    detailBody.replaceChildren(heading, section);
+    openDialog(`
+      <h2 id="detail-title">${safe(name)}</h2>
+      <h3>Appears in</h3>
+      <ul class="cast-list">${list || "<li>No credits found.</li>"}</ul>
+    `);
   } catch (error) {
-    detailBody.replaceChildren(el("p", { text: "Could not load details: " + error.message }));
+    openDialog("<p>Could not load details: " + safe(error.message) + "</p>");
   }
 }
 
-/* ---------- browse by category ---------- */
+/* ---------- navigation bar ---------- */
 
-const GENRES = [
-  "Drama", "Comedy", "Action", "Crime", "Thriller", "Science-Fiction",
-  "Horror", "Romance", "Fantasy", "Adventure", "Mystery", "Family",
-  "Anime", "Medical", "History", "Music"
-];
-const PAGES_TO_LOAD = 4; // 4 pages x 250 shows
-const MAX_PER_CATEGORY = 48;
+const menuBtn = document.getElementById("menu-btn");
+const navLinks = document.getElementById("nav-links");
+const genreBtns = document.querySelectorAll("[data-genre]");
 
-const genreButtons = document.getElementById("genre-buttons");
-let showCache = null;
+// Open / close the menu on mobile
+menuBtn.onclick = () => {
+  const isOpen = navLinks.classList.toggle("open");
+  menuBtn.setAttribute("aria-expanded", isOpen);
+};
 
-GENRES.forEach((genre) => {
-  const btn = el("button", {
-    className: "genre-btn",
-    text: genre.replace("-", " "),
-    attrs: { type: "button", "aria-pressed": "false" },
-  });
-  btn.addEventListener("click", () => browseGenre(genre, btn));
-  genreButtons.appendChild(btn);
+function clearActiveGenre() {
+  genreBtns.forEach((b) => b.setAttribute("aria-pressed", "false"));
+}
+
+// Click on a category (Action, Comedy, ...) in the navbar
+genreBtns.forEach((btn) => {
+  btn.onclick = async () => {
+    const genre = btn.dataset.genre;
+    const label = btn.textContent;
+
+    clearActiveGenre();
+    btn.setAttribute("aria-pressed", "true");
+    navLinks.classList.remove("open"); // close the menu on mobile
+    menuBtn.setAttribute("aria-expanded", "false");
+    resultsEl.replaceChildren();
+    statusEl.textContent = "Loading " + label + " shows…";
+
+    try {
+      // Get the first 4 pages of shows (250 per page)
+      const pages = await Promise.all([0, 1, 2, 3].map((n) => getJSON("/shows?page=" + n)));
+
+      const topShows = pages
+        .flat()
+        .filter((show) => show.genres.includes(genre))
+        .sort((a, b) => (b.rating.average || 0) - (a.rating.average || 0))
+        .slice(0, 48);
+
+      statusEl.textContent = "Top-rated " + label + " shows (" + topShows.length + ").";
+      showShows(topShows);
+      resultsEl.focus();
+    } catch (error) {
+      statusEl.textContent = "Something went wrong: " + error.message;
+    }
+  };
 });
-
-async function loadShowCache() {
-  if (showCache) return showCache;
-  const pages = await Promise.all(
-    Array.from({ length: PAGES_TO_LOAD }, (_, i) => getJSON("/shows?page=" + i))
-  );
-  showCache = pages.flat();
-  return showCache;
-}
-
-async function browseGenre(genre, button) {
-  genreButtons.querySelectorAll(".genre-btn").forEach((b) => b.setAttribute("aria-pressed", "false"));
-  button.setAttribute("aria-pressed", "true");
-  clearResults();
-  setStatus("Loading " + genre.replace("-", " ") + " shows…");
-
-  try {
-    const all = await loadShowCache();
-    const matches = all
-      .filter((s) => s.genres && s.genres.includes(genre))
-      .sort((a, b) => ((b.rating && b.rating.average) || 0) - ((a.rating && a.rating.average) || 0))
-      .slice(0, MAX_PER_CATEGORY);
-
-    if (matches.length === 0) {
-      setStatus("No " + genre.replace("-", " ") + " shows found.");
-      return;
-    }
-    setStatus("Top-rated " + genre.replace("-", " ") + " shows (" + matches.length + ").");
-    renderShows(matches.map((show) => ({ show })));
-  } catch (error) {
-    setStatus("Sorry, something went wrong: " + error.message + " Please try again.");
-  }
-}
