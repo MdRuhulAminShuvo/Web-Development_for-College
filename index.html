@@ -21,6 +21,30 @@
       >
     </header>
 
+    <!-- Navigation bar -->
+    <nav class="navbar" aria-label="Main navigation">
+      <button
+        id="menu-btn"
+        class="menu-btn"
+        type="button"
+        aria-expanded="false"
+        aria-controls="nav-links"
+      >
+        &#9776; Menu
+      </button>
+      <ul id="nav-links" class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><button type="button" data-genre="Action">Action</button></li>
+        <li><button type="button" data-genre="Comedy">Comedy</button></li>
+        <li><button type="button" data-genre="Drama">Drama</button></li>
+        <li><button type="button" data-genre="Crime">Crime</button></li>
+        <li><button type="button" data-genre="Science-Fiction">Sci-Fi</button></li>
+        <li><button type="button" data-genre="Horror">Horror</button></li>
+        <li><button type="button" data-genre="Romance">Romance</button></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+
     <main>
       <form id="search-form" class="search-form" role="search">
         <div class="field">
@@ -49,11 +73,6 @@
         <button type="submit">Search</button>
       </form>
 
-      <section class="categories" aria-labelledby="cat-heading">
-        <h2 id="cat-heading">Browse by category</h2>
-        <div id="genre-buttons" class="genre-buttons"></div>
-      </section>
-
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
       <section
@@ -76,12 +95,14 @@
       <div id="detail-body"></div>
     </dialog>
 
-    <footer class="site-footer">
-      <p></p>
-        Made by MD Shuvo & Afroza Islam © 2026. 
-        <br> All Rights Reserved.
-        <br>
-        <br>
+    <footer class="site-footer" id="contact">
+      <h2>Contact</h2>
+      <p>
+        Made by MD Shuvo & Afroza Islam © 2026.
+        <br />All Rights Reserved.
+      </p>
+      <p>
+        Email: <a href="mailto:example@email.com">example@email.com</a>
       </p>
       <p>
         Data Collected from <a href="https://www.tvmaze.com/api">TVMaze</a>.
