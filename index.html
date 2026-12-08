@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Movie Universe - Endless Movies, One Universe</title>
+    <meta
+      name="description"
+      content="Search TV shows and actors using the TVMaze API."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#results">Skip to results</a>
+
+    <header class="site-header">
+      <a href="index.html"
+        ><h1>Movie<span>Universe</span></h1>
+        <p>Endless Movies, One Universe</p></a
+      >
+    </header>
+
+    <main>
+      <form id="search-form" class="search-form" role="search">
+        <div class="field">
+          <label for="query">Search term</label>
+          <input
+            id="query"
+            name="query"
+            type="search"
+            placeholder="e.g. Breaking Bad"
+            required
+            autocomplete="off"
+          />
+        </div>
+
+        <fieldset class="field type-toggle">
+          <legend>Search for</legend>
+          <label
+            ><input type="radio" name="type" value="shows" checked /> TV
+            shows</label
+          >
+          <label
+            ><input type="radio" name="type" value="people" /> People</label
+          >
+        </fieldset>
+
+        <button type="submit">Search</button>
+      </form>
+
+      <section class="categories" aria-labelledby="cat-heading">
+        <h2 id="cat-heading">Browse by category</h2>
+        <div id="genre-buttons" class="genre-buttons"></div>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <section
+        id="results"
+        class="results"
+        aria-label="Search results"
+        tabindex="-1"
+      ></section>
+    </main>
+
+    <dialog id="detail" aria-labelledby="detail-title">
+      <button
+        id="detail-close"
+        class="close"
+        type="button"
+        aria-label="Close details"
+      >
+        &times;
+      </button>
+      <div id="detail-body"></div>
+    </dialog>
+
+    <footer class="site-footer">
+      <p></p>
+        Made by MD Shuvo & Afroza Islam © 2026. 
+        <br> All Rights Reserved.
+        <br>
+        <br>
+      </p>
+      <p>
+        Data Collected from <a href="https://www.tvmaze.com/api">TVMaze</a>.
+      </p>
+    </footer>
+    <script src="script.js"></script>
+  </body>
+</html>
