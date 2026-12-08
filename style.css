@@ -41,6 +41,7 @@ body {
   outline-offset: 2px;
 }
 
+/* Header (font sizes shrink on small screens, same look on desktop) */
 .site-header {
   background: var(--accent-dark);
   color: #000000;
@@ -49,19 +50,68 @@ body {
 }
 .site-header h1 {
   margin: 0 0 0.5rem;
-  font-size: 60px;
+  font-size: clamp(36px, 10vw, 60px);
   font-weight: bold;
 }
 .site-header span {
   color: #ffffff;
   border-radius: 20px;
-  font-size: 65px;
+  font-size: clamp(40px, 11vw, 65px);
 }
 .site-header p {
   margin: 0;
-  font-size: 20px;
+  font-size: clamp(14px, 4vw, 20px);
   color: #1a1a1a;
   font-weight: 500;
+}
+
+/* Navigation bar */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+  border-bottom: 2px solid var(--accent);
+}
+.menu-btn {
+  display: block;
+  width: 100%;
+  background: none;
+  color: var(--text);
+  border: 0;
+  padding: 0.8rem 1rem;
+  font-weight: 600;
+  text-align: left;
+}
+.nav-links {
+  display: none; /* hidden on mobile until the menu button is clicked */
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nav-links.open {
+  display: flex;
+}
+.nav-links a,
+.nav-links button {
+  display: block;
+  width: 100%;
+  background: none;
+  color: var(--text);
+  border: 0;
+  padding: 0.7rem 1rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+}
+.nav-links a:hover,
+.nav-links button:hover {
+  background: var(--accent);
+}
+.nav-links button[aria-pressed="true"] {
+  background: var(--accent);
+  font-weight: 700;
 }
 
 main {
@@ -100,6 +150,8 @@ input[type="search"] {
   width: 100%;
   padding: 0.7rem 0.8rem;
   font-size: 1rem;
+  color: #000;
+  background: #fff;
   border: 1px solid var(--muted);
   border-radius: 6px;
 }
@@ -121,48 +173,17 @@ button {
   transition: all;
 }
 
-/* Categories */
-.categories {
-  margin-top: 1.5rem;
-}
-.categories h2 {
-  font-size: 1.15rem;
-  margin: 0 0 0.5rem;
-}
-.genre-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.genre-btn {
-  background: var(--surface);
-  color: var(--accent-dark);
-  border: 2px solid var(--accent);
-  border-radius: 999px;
-  padding: 0.4rem 1rem;
-  font-weight: 600;
-}
-.genre-btn:hover {
-  background: var(--accent-dark);
-  color: #dfe2ec;
-}
-.genre-btn[aria-pressed="true"] {
-  background: var(--accent-dark);
-  color: #fff;
-  border-color: var(--accent-dark);
-}
-
 .status {
   min-height: 1.5rem;
   margin: 1rem 0 0.5rem;
   color: var(--muted);
 }
 
-/* Results grid */
+/* Results grid (posters only) */
 .results {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
 }
 
 .card {
@@ -170,10 +191,8 @@ button {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  display: block;
   padding: 0;
-  text-align: left;
   color: inherit;
   transition:
     transform 0.15s,
@@ -192,20 +211,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--muted);
+  text-align: center;
+  padding: 0.5rem;
+  color: #1a1a1a;
   font-size: 0.9rem;
-}
-.card-body {
-  padding: 0.75rem;
-}
-.card-title {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-}
-.card-meta {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
 }
 
 /* Dialog */
@@ -214,7 +223,7 @@ dialog {
   max-height: 90vh;
   border: 0;
   border-radius: var(--radius);
-  padding: 1.5rem;
+  padding: 1rem;
   overflow: auto;
 }
 dialog::backdrop {
@@ -266,7 +275,7 @@ dialog::backdrop {
   list-style: none;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 0.75rem;
 }
 .cast-list li {
@@ -281,6 +290,11 @@ dialog::backdrop {
   padding: 1.5rem;
   color: var(--muted);
   font-size: 0.9rem;
+  scroll-margin-top: 3rem;
+}
+.site-footer h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
 }
 .site-footer a {
   color: var(--accent-dark);
@@ -294,12 +308,35 @@ dialog::backdrop {
   }
   .results {
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 1rem;
   }
   .detail-top {
     grid-template-columns: 260px 1fr;
   }
   .detail-top img {
     justify-self: start;
+  }
+  dialog {
+    padding: 1.5rem;
+  }
+}
+
+/* Laptop / PC: menu bar always visible in one row */
+@media (min-width: 800px) {
+  .menu-btn {
+    display: none;
+  }
+  .nav-links,
+  .nav-links.open {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .nav-links a,
+  .nav-links button {
+    width: auto;
+    text-align: center;
   }
 }
 
